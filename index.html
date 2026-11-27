@@ -1,0 +1,1687 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lesson 5: Weather | สื่อการสอนภาษาอังกฤษแบบโต้ตอบ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt (Thai) & Inter (English) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Prompt', 'Inter', sans-serif;
+            background: linear-gradient(180deg, #f0f9ff 0%, #f8fafc 40%, #f1f5f9 100%);
+            min-height: 100vh;
+        }
+        .font-en {
+            font-family: 'Inter', 'Prompt', sans-serif;
+        }
+
+        /* 3D Flashcard Flip */
+        .flip-card {
+            perspective: 1000px;
+            height: 220px;
+        }
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.55s cubic-bezier(0.4, 0.2, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        .flip-card.flipped .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+            border-radius: 1.25rem;
+        }
+        .flip-card-back {
+            transform: rotateY(180deg);
+        }
+
+        /* 9:16 Portrait Game Container */
+        .game-aspect-box {
+            width: 100%;
+            max-width: 390px;
+            aspect-ratio: 9 / 16;
+            position: relative;
+            overflow: hidden;
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 45px -12px rgba(14, 116, 144, 0.35);
+            touch-action: none;
+        }
+        #plane-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(180deg, #0284c7 0%, #38bdf8 55%, #bae6fd 100%);
+        }
+
+        /* Smooth Fade In */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px) scale(0.98); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .animate-fade {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col min-h-screen selection:bg-sky-200 selection:text-sky-900">
+
+    <!-- Toast Notification Container (Replaces alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Exercise Score Result Popup Modal -->
+    <div id="score-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-sky-100 text-center space-y-5 animate-fade">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-sky-500 to-blue-600 text-white text-3xl flex items-center justify-center shadow-lg">
+                🏆
+            </div>
+            <div>
+                <h3 class="text-xl font-bold text-slate-900">สรุปผลคะแนนแบบฝึกหัด</h3>
+                <p id="modal-student-info" class="text-sm text-sky-700 font-semibold mt-1"></p>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-left">
+                <div class="bg-sky-50 rounded-2xl p-3.5 border border-sky-100">
+                    <p class="text-xs text-sky-600 font-semibold">Activity 5.2 (จับคู่)</p>
+                    <p id="modal-score-52" class="text-2xl font-extrabold text-sky-800 mt-0.5">0 / 5</p>
+                </div>
+                <div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-100">
+                    <p class="text-xs text-emerald-600 font-semibold">Activity 5.3 (เติมคำ)</p>
+                    <p id="modal-score-53" class="text-2xl font-extrabold text-emerald-800 mt-0.5">0 / 5</p>
+                </div>
+            </div>
+            <div class="bg-gradient-to-r from-sky-600 to-indigo-600 text-white rounded-2xl p-4 shadow-md">
+                <p class="text-xs uppercase tracking-wider text-sky-100 font-semibold">คะแนนรวมทั้งหมด</p>
+                <p id="modal-score-total" class="text-4xl font-extrabold mt-0.5">0 / 10</p>
+            </div>
+            <p id="modal-remark" class="text-sm font-medium text-slate-600"></p>
+            <div class="flex gap-3 pt-1">
+                <button onclick="closeScoreModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+                    ปิดหน้าต่าง
+                </button>
+                <button onclick="closeScoreModal(); shuffleAndResetExercises();" class="flex-1 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm shadow transition">
+                    🔀 ทำใหม่ (สลับข้อ)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Post-Test Score Result Popup Modal (No Answers Revealed) -->
+    <div id="posttest-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-indigo-100 text-center space-y-5 animate-fade">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 text-white text-3xl flex items-center justify-center shadow-lg">
+                📝
+            </div>
+            <div>
+                <h3 class="text-xl font-bold text-slate-900">ผลคะแนนแบบทดสอบหลังเรียน</h3>
+                <p id="posttest-modal-student" class="text-sm text-indigo-700 font-semibold mt-1"></p>
+            </div>
+            <div class="bg-indigo-50 rounded-2xl p-5 border border-indigo-100 space-y-1">
+                <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">คะแนนที่ทำได้</p>
+                <p id="posttest-modal-score" class="text-4xl font-extrabold text-indigo-700">0 / 5</p>
+            </div>
+            <p id="posttest-modal-remark" class="text-sm font-medium text-slate-600"></p>
+            <div class="flex gap-3 pt-1">
+                <button onclick="closePostTestModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+                    ปิดหน้าต่าง
+                </button>
+                <button onclick="closePostTestModal(); resetPostTest();" class="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow transition">
+                    🔄 ทำแบบทดสอบใหม่
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Compact Sticky Header -->
+    <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-sky-100 shadow-sm">
+        <div class="max-w-6xl mx-auto px-4 py-2.5 flex flex-col md:flex-row md:items-center md:justify-between gap-2.5">
+            <!-- Compact Brand Title -->
+            <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 text-white flex items-center justify-center text-lg shadow-sm shrink-0">
+                        🌤️
+                    </div>
+                    <div>
+                        <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+                            Lesson 5: <span class="text-sky-600 font-en">Weather</span>
+                        </h1>
+                        <p class="text-[11px] text-slate-500 leading-tight">สื่อการสอนภาษาอังกฤษแบบโต้ตอบ</p>
+                    </div>
+                </div>
+                <!-- Audio Speed Toggle -->
+                <button id="speed-toggle-btn" onclick="toggleSpeechRate()" title="ปรับความเร็วเสียงอ่าน"
+                    class="md:hidden px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 text-xs font-semibold border border-sky-200">
+                    🔊 1.0x
+                </button>
+            </div>
+
+            <!-- Compact Navigation Tabs -->
+            <nav class="flex items-center gap-1.5 overflow-x-auto pb-0.5 md:pb-0 no-scrollbar">
+                <button onclick="switchTab('vocab')" id="btn-tab-vocab"
+                    class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-sky-600 text-white shadow-sm">
+                    <span>📚</span> คำศัพท์ (5.1)
+                </button>
+                <button onclick="switchTab('expressions')" id="btn-tab-expressions"
+                    class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700">
+                    <span>💬</span> สำนวนเพิ่มเติม
+                </button>
+                <button onclick="switchTab('exercises')" id="btn-tab-exercises"
+                    class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700">
+                    <span>✍️</span> แบบฝึกหัด (5.2-5.3)
+                </button>
+                <button onclick="switchTab('game')" id="btn-tab-game"
+                    class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700">
+                    <span>✈️</span> เกมขับเครื่องบิน (90 วิ)
+                </button>
+                <button onclick="switchTab('posttest')" id="btn-tab-posttest"
+                    class="tab-btn whitespace-nowrap px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-1.5 bg-slate-100 text-slate-600 hover:bg-sky-50 hover:text-sky-700">
+                    <span>📝</span> แบบทดสอบหลังเรียน
+                </button>
+                <button id="speed-toggle-btn-desktop" onclick="toggleSpeechRate()" title="ปรับความเร็วเสียงอ่านภาษาอังกฤษ"
+                    class="hidden md:inline-flex items-center gap-1 ml-1 px-2.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold border border-sky-200 transition">
+                    🔊 1.0x
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8">
+
+        <!-- ========================================================= -->
+        <!-- TAB 1: KEY VOCABULARY (Activity 5.1)                      -->
+        <!-- ========================================================= -->
+        <section id="tab-vocab" class="tab-panel space-y-6 animate-fade">
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-sky-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <span class="inline-block bg-sky-100 text-sky-700 px-3 py-0.5 rounded-full text-xs font-bold font-en mb-1">Part I • Activity 5.1</span>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900">What's the weather like? (คำศัพท์สภาพอากาศ)</h2>
+                    <p class="text-sm text-slate-500 mt-0.5">คลิกที่การ์ดเพื่อพลิกดูความหมายภาษาไทย และกดปุ่ม 🔊 เพื่อฟังการออกเสียง</p>
+                </div>
+                <button onclick="speakText('What is the weather like today?')" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition flex items-center gap-2 shrink-0">
+                    <span>🔊</span> ฟังประโยคคำถาม
+                </button>
+            </div>
+
+            <!-- 12 Flashcards Grid -->
+            <div id="vocab-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Rendered by JS -->
+            </div>
+
+            <!-- Intensity Comparison Table (Page 76) -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-sky-100">
+                <h3 class="text-lg font-bold text-slate-900 mb-1 flex items-center gap-2">
+                    <span>📊</span> เปรียบเทียบระดับความรุนแรงของสภาพอากาศ
+                </h3>
+                <p class="text-sm text-slate-500 mb-4">การบรรยายลักษณะอากาศในภาษาอังกฤษจะมีระดับมาก-น้อยแตกต่างกัน เช่น</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Wind -->
+                    <div class="rounded-2xl bg-sky-50/70 border border-sky-100 p-4 space-y-3">
+                        <div class="text-xs font-bold text-sky-700 uppercase tracking-wider">💨 ระดับความแรงของลม</div>
+                        <div class="flex items-center justify-between bg-white rounded-xl p-3 border border-sky-100">
+                            <div>
+                                <p class="font-bold font-en text-slate-800">breezy <span class="text-xs font-normal text-slate-400">(adj.)</span></p>
+                                <p class="text-xs text-slate-600">ที่มีลมพัดเย็นสบาย</p>
+                            </div>
+                            <button onclick="speakText('breezy')" class="w-8 h-8 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-700 flex items-center justify-center transition">🔊</button>
+                        </div>
+                        <div class="text-center text-xs text-sky-500 font-semibold">⬇️ แรงขึ้น</div>
+                        <div class="flex items-center justify-between bg-white rounded-xl p-3 border border-sky-200">
+                            <div>
+                                <p class="font-bold font-en text-sky-700">windy <span class="text-xs font-normal text-slate-400">(adj.)</span></p>
+                                <p class="text-xs text-slate-600">ที่มีลมแรง</p>
+                            </div>
+                            <button onclick="speakText('windy')" class="w-8 h-8 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-700 flex items-center justify-center transition">🔊</button>
+                        </div>
+                    </div>
+
+                    <!-- Rain -->
+                    <div class="rounded-2xl bg-indigo-50/70 border border-indigo-100 p-4 space-y-3">
+                        <div class="text-xs font-bold text-indigo-700 uppercase tracking-wider">🌧️ ระดับความหนักของฝน</div>
+                        <div class="flex items-center justify-between bg-white rounded-xl p-3 border border-indigo-100">
+                            <div>
+                                <p class="font-bold font-en text-slate-800">drizzle <span class="text-xs font-normal text-slate-400">(v., n.)</span></p>
+                                <p class="text-xs text-slate-600">ฝนตกปรอยๆ</p>
+                            </div>
+                            <button onclick="speakText('drizzle')" class="w-8 h-8 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 flex items-center justify-center transition">🔊</button>
+                        </div>
+                        <div class="text-center text-xs text-indigo-500 font-semibold">⬇️ หนักขึ้น</div>
+                        <div class="flex items-center justify-between bg-white rounded-xl p-3 border border-indigo-200">
+                            <div>
+                                <p class="font-bold font-en text-indigo-700">pour <span class="text-xs font-normal text-slate-400">(v.)</span></p>
+                                <p class="text-xs text-slate-600">ฝนตกหนัก ฝนเทลงมาอย่างหนัก</p>
+                            </div>
+                            <button onclick="speakText('pour')" class="w-8 h-8 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-700 flex items-center justify-center transition">🔊</button>
+                        </div>
+                    </div>
+
+                    <!-- Fog -->
+                    <div class="rounded-2xl bg-slate-100/80 border border-slate-200 p-4 space-y-3">
+                        <div class="text-xs font-bold text-slate-700 uppercase tracking-wider">🌫️ ระดับความหนาของหมอก</div>
+                        <div class="flex items-center justify-between bg-white rounded-xl p-3 border border-slate-200">
+                            <div>
+                                <p class="font-bold font-en text-slate-800">misty <span class="text-xs font-normal text-slate-400">(adj.)</span></p>
+                                <p class="text-xs text-slate-600">ที่มีหมอกบางๆ</p>
+                            </div>
+                            <button onclick="speakText('misty')" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">🔊</button>
+                        </div>
+                        <div class="text-center text-xs text-slate-500 font-semibold">⬇️ หนาขึ้น</div>
+                        <div class="flex items-center justify-between bg-white rounded-xl p-3 border border-slate-300">
+                            <div>
+                                <p class="font-bold font-en text-slate-900">foggy <span class="text-xs font-normal text-slate-400">(adj.)</span></p>
+                                <p class="text-xs text-slate-600">ที่มีหมอกมาก / หมอกหนา</p>
+                            </div>
+                            <button onclick="speakText('foggy')" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition">🔊</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 2: USEFUL EXPRESSIONS (Page 77)                       -->
+        <!-- ========================================================= -->
+        <section id="tab-expressions" class="tab-panel hidden space-y-6 animate-fade">
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-sky-100">
+                <span class="inline-block bg-amber-100 text-amber-800 px-3 py-0.5 rounded-full text-xs font-bold font-en mb-1">Language Note • Page 77</span>
+                <h2 class="text-xl sm:text-2xl font-bold text-slate-900">คำและสำนวนบอกสภาพอากาศที่นิยมใช้</h2>
+                <p class="text-sm text-slate-500 mt-0.5">กดปุ่มลำโพง 🔊 เพื่อฝึกออกเสียงตามประโยคตัวอย่าง</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Heavy Rain -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-blue-100 space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-xl bg-blue-100 text-2xl flex items-center justify-center">⛈️</span>
+                        <div>
+                            <h3 class="font-bold text-slate-900">หากจะบอกว่า “ฝนตกหนัก”</h3>
+                            <p class="text-xs text-slate-500">สามารถใช้ประโยคเหล่านี้ได้</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2 pt-1">
+                        <div class="flex items-center justify-between p-3 rounded-xl bg-blue-50/60 border border-blue-100">
+                            <span class="font-en font-semibold text-blue-900 text-sm">It's raining heavily.</span>
+                            <button onclick="speakText('It is raining heavily.')" class="w-8 h-8 rounded-lg bg-white hover:bg-blue-100 text-blue-700 shadow-sm flex items-center justify-center">🔊</button>
+                        </div>
+                        <div class="flex items-center justify-between p-3 rounded-xl bg-blue-50/60 border border-blue-100">
+                            <span class="font-en font-semibold text-blue-900 text-sm">It's raining hard.</span>
+                            <button onclick="speakText('It is raining hard.')" class="w-8 h-8 rounded-lg bg-white hover:bg-blue-100 text-blue-700 shadow-sm flex items-center justify-center">🔊</button>
+                        </div>
+                        <div class="flex items-center justify-between p-3 rounded-xl bg-blue-50/60 border border-blue-100">
+                            <span class="font-en font-semibold text-blue-900 text-sm">It's pouring rain.</span>
+                            <button onclick="speakText('It is pouring rain.')" class="w-8 h-8 rounded-lg bg-white hover:bg-blue-100 text-blue-700 shadow-sm flex items-center justify-center">🔊</button>
+                        </div>
+                        <div class="flex items-center justify-between p-3 rounded-xl bg-blue-50/60 border border-blue-100">
+                            <span class="font-en font-semibold text-blue-900 text-sm">It's pouring down.</span>
+                            <button onclick="speakText('It is pouring down.')" class="w-8 h-8 rounded-lg bg-white hover:bg-blue-100 text-blue-700 shadow-sm flex items-center justify-center">🔊</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Clear Up -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100 space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-xl bg-emerald-100 text-2xl flex items-center justify-center">🌤️</span>
+                        <div>
+                            <h3 class="font-bold text-slate-900">“อากาศแจ่มใสขึ้น” ใช้ <span class="font-en text-emerald-700">clear up</span></h3>
+                            <p class="text-xs text-slate-500">เมื่อเมฆฝนหายไป ท้องฟ้าสว่างขึ้น</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2.5 pt-1">
+                        <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                            <div>
+                                <p class="font-en font-semibold text-emerald-900 text-sm">The weather has cleared up.</p>
+                                <p class="text-xs text-slate-600 mt-0.5">อากาศดีขึ้น ท้องฟ้าสว่าง ไม่มีฝนแล้ว</p>
+                            </div>
+                            <button onclick="speakText('The weather has cleared up.')" class="w-8 h-8 rounded-lg bg-white hover:bg-emerald-100 text-emerald-700 shadow-sm flex items-center justify-center shrink-0">🔊</button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
+                            <div>
+                                <p class="font-en font-semibold text-emerald-900 text-sm">I hope the weather clears up by this afternoon.</p>
+                                <p class="text-xs text-slate-600 mt-0.5">ฉันหวังว่าอากาศจะดีขึ้นภายในบ่ายนี้</p>
+                            </div>
+                            <button onclick="speakText('I hope the weather clears up by this afternoon.')" class="w-8 h-8 rounded-lg bg-white hover:bg-emerald-100 text-emerald-700 shadow-sm flex items-center justify-center shrink-0">🔊</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Overcast -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200 space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-xl bg-slate-200 text-2xl flex items-center justify-center">☁️</span>
+                        <div>
+                            <h3 class="font-bold text-slate-900">“ท้องฟ้าเต็มไปด้วยเมฆดำ” ใช้ <span class="font-en text-slate-700">overcast</span></h3>
+                            <p class="text-xs text-slate-500">เหมือนฝนจะตกในไม่ช้า</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div>
+                            <p class="font-en font-semibold text-slate-900 text-sm">The weather is overcast. / The sky is overcast.</p>
+                            <p class="text-xs text-slate-600 mt-0.5">สภาพอากาศ ท้องฟ้ามีเมฆมาก และมีโอกาสฝนตก</p>
+                        </div>
+                        <button onclick="speakText('The weather is overcast. The sky is overcast.')" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-200 text-slate-700 shadow-sm flex items-center justify-center shrink-0">🔊</button>
+                    </div>
+                </div>
+
+                <!-- Shower & Bright/Fine -->
+                <div class="bg-white rounded-3xl p-6 shadow-sm border border-amber-100 space-y-3">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-10 h-10 rounded-xl bg-amber-100 text-2xl flex items-center justify-center">☀️</span>
+                        <div>
+                            <h3 class="font-bold text-slate-900">“ฝนตกช่วงสั้นๆ” และ “แดดจ้า”</h3>
+                            <p class="text-xs text-slate-500">คำว่า <span class="font-en font-semibold">shower</span> และ <span class="font-en font-semibold">bright / fine</span></p>
+                        </div>
+                    </div>
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-sky-50/60 border border-sky-100">
+                            <div>
+                                <p class="font-en font-semibold text-sky-900 text-sm">scattered showers / a shower of rain</p>
+                                <p class="text-xs text-slate-600 mt-0.5">ช่วงเวลาที่มีฝนตกกระจายตัวในหลายพื้นที่ / ช่วงที่ฝนตกช่วงหนึ่ง</p>
+                            </div>
+                            <button onclick="speakText('scattered showers, a shower of rain')" class="w-8 h-8 rounded-lg bg-white hover:bg-sky-100 text-sky-700 shadow-sm flex items-center justify-center shrink-0">🔊</button>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                            <div>
+                                <p class="font-en font-semibold text-amber-900 text-sm">The weather is bright and sunny.</p>
+                                <p class="text-xs text-slate-600 mt-0.5">สภาพอากาศมีแดดแรง แดดจ้า ไม่มีฝนตก</p>
+                            </div>
+                            <button onclick="speakText('The weather is bright and sunny.')" class="w-8 h-8 rounded-lg bg-white hover:bg-amber-100 text-amber-700 shadow-sm flex items-center justify-center shrink-0">🔊</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 3: INTERACTIVE EXERCISES (Activity 5.2 & 5.3)         -->
+        <!-- ========================================================= -->
+        <section id="tab-exercises" class="tab-panel hidden space-y-6 animate-fade">
+            <!-- Student Sign-in Bar -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-sky-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <span>🧑‍🎓</span> ลงชื่อนักเรียนก่อนทำแบบฝึกหัด
+                    </h2>
+                    <button onclick="shuffleAndResetExercises()" class="px-3.5 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-xs sm:text-sm transition self-start sm:self-auto">
+                        🔀 สลับลำดับข้อใหม่
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อ-นามสกุล <span class="text-rose-500">*</span></label>
+                        <input id="ex-student-name" type="text" placeholder="เช่น ด.ช.รักเรียน ขยันดี" oninput="syncStudentInfo('ex')"
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ชั้นเรียน</label>
+                        <input id="ex-student-class" type="text" placeholder="เช่น ม.3/1" oninput="syncStudentInfo('ex')"
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">เลขที่ <span class="text-rose-500">*</span></label>
+                        <input id="ex-student-no" type="number" min="1" placeholder="เช่น 12" oninput="syncStudentInfo('ex')"
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activity 5.2: Matching -->
+            <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-sky-100">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-100">
+                    <div>
+                        <span class="inline-block bg-purple-100 text-purple-700 px-3 py-0.5 rounded-full text-xs font-bold font-en mb-1">Activity 5.2 (5 คะแนน)</span>
+                        <h3 class="text-lg sm:text-xl font-bold text-slate-900">จับคู่ประโยคภาษาอังกฤษกับความหมายภาษาไทย</h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">คลิกเลือกประโยคฝั่งซ้าย แล้วคลิกเลือกความหมายที่ตรงกันฝั่งขวา (สลับข้ออัตโนมัติ)</p>
+                    </div>
+                    <span id="match-progress-badge" class="self-start sm:self-auto px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">
+                        จับคู่แล้ว 0 / 5
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div id="match-left-list" class="space-y-2.5"></div>
+                    <div id="match-right-list" class="space-y-2.5"></div>
+                </div>
+            </div>
+
+            <!-- Activity 5.3: Fill in the Blanks -->
+            <div class="bg-white rounded-3xl p-5 sm:p-7 shadow-sm border border-sky-100">
+                <div class="pb-4 mb-5 border-b border-slate-100">
+                    <span class="inline-block bg-emerald-100 text-emerald-700 px-3 py-0.5 rounded-full text-xs font-bold font-en mb-1">Activity 5.3 (5 คะแนน)</span>
+                    <h3 class="text-lg sm:text-xl font-bold text-slate-900">เลือกคำศัพท์เติมลงในช่องว่างให้ประโยคสมบูรณ์</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 mt-0.5">คลังคำศัพท์:
+                        <span class="inline-flex flex-wrap gap-1.5 ml-1 mt-1">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-400 line-through font-en text-xs">snowing</span>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold font-en text-xs">windy</span>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold font-en text-xs">cloudy</span>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold font-en text-xs">foggy</span>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold font-en text-xs">warm</span>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold font-en text-xs">drizzling</span>
+                        </span>
+                    </p>
+                </div>
+
+                <!-- Example -->
+                <div class="mb-4 p-3.5 rounded-2xl bg-sky-50/70 border border-sky-100 text-sm text-slate-700">
+                    <span class="font-bold text-sky-700 mr-1">ตัวอย่าง:</span>
+                    <span class="font-en">It is <strong class="text-sky-700 underline decoration-2">snowing</strong>. There are a lot of trees covered with snow.</span>
+                </div>
+
+                <div id="fill-questions-list" class="space-y-3.5">
+                    <!-- Rendered by JS -->
+                </div>
+
+                <!-- Submit Exercises Button -->
+                <div class="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+                    <button onclick="shuffleAndResetExercises()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+                        ↺ ล้างคำตอบและสลับข้อ
+                    </button>
+                    <button onclick="submitAllExercises()" class="px-6 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm shadow-md shadow-sky-200 transition">
+                        ✅ ตรวจคำตอบและดูผลคะแนนรวม (10 คะแนน)
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 4: 90-SECOND AIRPLANE VOCAB GAME (9:16 PORTRAIT)      -->
+        <!-- ========================================================= -->
+        <section id="tab-game" class="tab-panel hidden animate-fade">
+            <div class="flex flex-col lg:flex-row items-center lg:items-start justify-center gap-6">
+
+                <!-- Left Info & Sign-In Panel -->
+                <div class="w-full max-w-md lg:w-80 space-y-4">
+                    <div class="bg-white rounded-3xl p-5 shadow-sm border border-sky-100 space-y-3">
+                        <span class="inline-block bg-sky-100 text-sky-700 px-3 py-0.5 rounded-full text-xs font-bold">✈️ Mini-Game • 90 วินาที</span>
+                        <h2 class="text-xl font-bold text-slate-900">เกมขับเครื่องบินเก็บคำศัพท์</h2>
+                        <ul class="text-xs sm:text-sm text-slate-600 space-y-1.5">
+                            <li>🎯 บินชนคำศัพท์ภาษาอังกฤษให้ตรงกับความหมายด้านบน (<strong class="text-emerald-600">+20 คะแนน</strong>)</li>
+                            <li>❌ ชนคำศัพท์ผิดความหมาย (<strong class="text-amber-600">-5 คะแนน</strong>)</li>
+                            <li>⛈️ หลบเมฆพายุและสายฟ้า (<strong class="text-rose-600">-10 คะแนน</strong>)</li>
+                            <li>🕹️ บังคับโดยลากบนจอ กดปุ่มซ้าย-ขวา หรือปุ่มลูกศรคีย์บอร์ด</li>
+                        </ul>
+                    </div>
+
+                    <!-- Game Student Sign-In -->
+                    <div class="bg-white rounded-3xl p-5 shadow-sm border border-sky-200 space-y-3">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                            <span>🧑‍✈️</span> ลงชื่อนักบินก่อนเริ่มเกม
+                        </h3>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อ-นามสกุล <span class="text-rose-500">*</span></label>
+                            <input id="game-student-name" type="text" placeholder="เช่น ด.ช.รักเรียน ขยันดี" oninput="syncStudentInfo('game')"
+                                class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">ชั้นเรียน</label>
+                                <input id="game-student-class" type="text" placeholder="เช่น ม.3/1" oninput="syncStudentInfo('game')"
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">เลขที่ <span class="text-rose-500">*</span></label>
+                                <input id="game-student-no" type="number" min="1" placeholder="เช่น 12" oninput="syncStudentInfo('game')"
+                                    class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none text-sm">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Session Leaderboard -->
+                    <div class="bg-white rounded-3xl p-5 shadow-sm border border-sky-100">
+                        <h3 class="text-sm font-bold text-slate-800 mb-2.5 flex items-center gap-1.5">
+                            <span>🏅</span> สถิติคะแนนรอบนี้
+                        </h3>
+                        <div id="game-leaderboard" class="space-y-1.5 text-xs text-slate-500">
+                            <p class="italic text-slate-400">ยังไม่มีผู้เล่นในรอบนี้</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: 9:16 Portrait Game Stage -->
+                <div class="flex flex-col items-center w-full max-w-[390px]">
+                    <div class="game-aspect-box border-4 border-white bg-sky-400">
+                        <!-- Top HUD -->
+                        <div class="absolute top-0 inset-x-0 z-20 p-2.5 bg-gradient-to-b from-slate-900/75 via-slate-900/45 to-transparent text-white pointer-events-none">
+                            <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+                                <span class="bg-white/20 backdrop-blur-sm px-2.5 py-1 rounded-full">⏱️ <span id="hud-time">90</span> วิ</span>
+                                <span class="bg-amber-400/90 text-slate-900 px-2.5 py-1 rounded-full">⭐ <span id="hud-score">0</span></span>
+                            </div>
+                            <div class="bg-white/95 text-slate-900 rounded-xl px-3 py-1.5 text-center shadow-md">
+                                <p class="text-[10px] font-bold text-sky-600 uppercase tracking-wider leading-tight">เก็บคำศัพท์ที่ตรงกับความหมาย</p>
+                                <p id="hud-target-meaning" class="text-sm font-bold text-slate-900 truncate">พร้อมออกบิน!</p>
+                            </div>
+                        </div>
+
+                        <!-- Game Canvas -->
+                        <canvas id="plane-canvas"></canvas>
+
+                        <!-- Start Overlay -->
+                        <div id="game-start-overlay" class="absolute inset-0 z-30 bg-slate-900/65 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center text-white">
+                            <div class="text-5xl mb-3 animate-bounce">✈️</div>
+                            <h3 class="text-2xl font-extrabold mb-1">Weather Sky Pilot</h3>
+                            <p class="text-xs text-sky-100 mb-5">เก็บคำศัพท์สภาพอากาศให้ได้มากที่สุดภายใน 90 วินาที พร้อมหลบเมฆพายุ!</p>
+                            <button onclick="startPlaneGame()" class="px-7 py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-900 font-extrabold text-base shadow-lg border-b-4 border-orange-700 active:scale-95 transition">
+                                🚀 เริ่มเกมเลย!
+                            </button>
+                        </div>
+
+                        <!-- Game Over Overlay -->
+                        <div id="game-over-overlay" class="absolute inset-0 z-30 hidden bg-slate-900/80 backdrop-blur-md flex-col items-center justify-center p-6 text-center text-white">
+                            <div class="text-5xl mb-2">🏁</div>
+                            <h3 class="text-2xl font-extrabold text-amber-300">หมดเวลา 90 วินาที!</h3>
+                            <p id="gameover-student" class="text-xs text-sky-200 font-semibold mt-1 mb-4"></p>
+                            <div class="w-full bg-white/15 rounded-2xl p-4 mb-5 space-y-2 border border-white/20">
+                                <div>
+                                    <p class="text-xs text-sky-200">คะแนนรวม</p>
+                                    <p id="gameover-score" class="text-4xl font-extrabold text-amber-300">0</p>
+                                </div>
+                                <div class="flex justify-around text-xs pt-2 border-t border-white/15">
+                                    <span>✅ เก็บถูก: <strong id="gameover-hits">0</strong> คำ</span>
+                                    <span>⛈️ ชนพายุ: <strong id="gameover-storms">0</strong> ครั้ง</span>
+                                </div>
+                            </div>
+                            <button onclick="startPlaneGame()" class="w-full py-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 text-white font-extrabold text-sm shadow-lg border-b-4 border-blue-800 active:scale-95 transition">
+                                🔄 เล่นใหม่อีกครั้ง
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Touch Control Buttons Outside Canvas (Bottom Center) -->
+                    <div class="flex items-center justify-center gap-3 mt-3 w-full">
+                        <button id="btn-plane-left" onpointerdown="setPlaneMove(-1)" onpointerup="setPlaneMove(0)" onpointerleave="setPlaneMove(0)" onpointercancel="setPlaneMove(0)"
+                            class="flex-1 py-3 rounded-2xl bg-gradient-to-b from-sky-500 to-blue-600 active:scale-95 text-white font-bold text-base shadow-md border-b-4 border-blue-800 select-none">
+                            ⬅️ ซ้าย
+                        </button>
+                        <button id="btn-plane-right" onpointerdown="setPlaneMove(1)" onpointerup="setPlaneMove(0)" onpointerleave="setPlaneMove(0)" onpointercancel="setPlaneMove(0)"
+                            class="flex-1 py-3 rounded-2xl bg-gradient-to-b from-sky-500 to-blue-600 active:scale-95 text-white font-bold text-base shadow-md border-b-4 border-blue-800 select-none">
+                            ขวา ➡️
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- TAB 5: POST-TEST (5 ข้อ 4 ตัวเลือก สลับข้อ สลับตัวเลือก)   -->
+        <!-- ========================================================= -->
+        <section id="tab-posttest" class="tab-panel hidden space-y-6 animate-fade">
+            <!-- Student Sign-in Bar for Post-Test -->
+            <div class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-indigo-200">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <span>🧑‍🎓</span> ลงชื่อนักเรียนก่อนทำแบบทดสอบหลังเรียน
+                    </h2>
+                    <button onclick="resetPostTest()" class="px-3.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs sm:text-sm transition self-start sm:self-auto">
+                        🔀 สลับข้อและตัวเลือกใหม่
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อ-นามสกุล <span class="text-rose-500">*</span></label>
+                        <input id="posttest-student-name" type="text" placeholder="เช่น ด.ช.รักเรียน ขยันดี" oninput="syncStudentInfo('posttest')"
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">ชั้นเรียน</label>
+                        <input id="posttest-student-class" type="text" placeholder="เช่น ม.3/1" oninput="syncStudentInfo('posttest')"
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">เลขที่ <span class="text-rose-500">*</span></label>
+                        <input id="posttest-student-no" type="number" min="1" placeholder="เช่น 12" oninput="syncStudentInfo('posttest')"
+                            class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 outline-none text-sm">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Post-Test Questions Container -->
+            <div class="bg-white rounded-3xl p-5 sm:p-8 shadow-sm border border-indigo-100">
+                <div class="border-b border-slate-100 pb-4 mb-6">
+                    <span class="inline-block bg-indigo-100 text-indigo-700 px-3 py-0.5 rounded-full text-xs font-bold font-en mb-1">Post-Test • Lesson 5: Weather</span>
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900">แบบทดสอบหลังเรียน (จำนวน 5 ข้อ)</h2>
+                    <p class="text-sm text-slate-500 mt-1">เลือกคำตอบที่ถูกต้องที่สุดเพียงข้อเดียว (ระบบสุ่มสลับลำดับข้อและตัวเลือกทุกครั้ง และแสดงเฉพาะคะแนนรวมเมื่อส่งคำตอบ)</p>
+                </div>
+
+                <div id="posttest-questions-list" class="space-y-5">
+                    <!-- Rendered dynamically -->
+                </div>
+
+                <div class="mt-7 pt-5 border-t border-slate-100 flex flex-wrap items-center justify-end gap-3">
+                    <button onclick="resetPostTest()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">
+                        ↺ ล้างคำตอบและสลับข้อ
+                    </button>
+                    <button onclick="submitPostTest()" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-200 transition">
+                        ✅ ส่งคำตอบและดูผลคะแนน
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer with Small OBEC (สพฐ.) Emblem & Teacher Info -->
+    <footer class="mt-auto bg-white border-t border-slate-200 py-5 px-4">
+        <div class="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-4 text-center sm:text-left">
+            <div class="flex flex-col sm:flex-row items-center gap-3.5">
+                <!-- Small OBEC (สพฐ.) Emblem SVG -->
+                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-amber-50 to-amber-100 border-2 border-amber-500 flex items-center justify-center shadow-sm shrink-0" title="สำนักงานคณะกรรมการการศึกษาขั้นพื้นฐาน (สพฐ.)">
+                    <svg viewBox="0 0 64 64" class="w-9 h-9" xmlns="http://www.w3.org/2000/svg" aria-label="โลโก้ สพฐ.">
+                        <circle cx="32" cy="32" r="29" fill="#fffbeb" stroke="#b45309" stroke-width="2.5"/>
+                        <circle cx="32" cy="32" r="24" fill="none" stroke="#d97706" stroke-width="1" stroke-dasharray="2 2"/>
+                        <!-- Stylized Thai Education Book & Flame Emblem -->
+                        <path d="M18 39 Q25 35 32 39 Q39 35 46 39 L46 27 Q39 23 32 27 Q25 23 18 27 Z" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5"/>
+                        <line x1="32" y1="27" x2="32" y2="39" stroke="#ffffff" stroke-width="1.5"/>
+                        <path d="M32 13 C35 17 37 20 32 24 C27 20 29 17 32 13 Z" fill="#f59e0b"/>
+                        <text x="32" y="51" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e" font-family="Prompt, sans-serif">สพฐ.</text>
+                    </svg>
+                </div>
+                <div class="space-y-0.5">
+                    <p class="text-sm font-bold text-slate-800">
+                        ครูผู้สอน: นายนรินทร์ อนงค์ชัย
+                    </p>
+                    <p class="text-xs text-slate-600">
+                        ตำแหน่ง ครู วิทยฐานะ ครูชำนาญการพิเศษ • โรงเรียนเทพอุดมวิทยา สังกัด สพม.สุรินทร์
+                    </p>
+                </div>
+            </div>
+            <div class="text-xs text-slate-400 font-en">
+                Interactive Lesson 5: Weather
+            </div>
+        </div>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- JAVASCRIPT LOGIC                                          -->
+    <!-- ========================================================= -->
+    <script>
+        // ---------------------------------------------------------
+        // 1. UTILITIES: TOAST, AUDIO, SHUFFLE, SYNC STUDENT INFO
+        // ---------------------------------------------------------
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                info: 'bg-slate-800 text-white border-slate-900'
+            };
+            const toast = document.createElement('div');
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg border text-xs sm:text-sm font-medium animate-fade ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // Web Speech API (English TTS)
+        let speechRate = 1.0;
+        function toggleSpeechRate() {
+            speechRate = speechRate === 1.0 ? 0.75 : 1.0;
+            const label = `🔊 ${speechRate === 1.0 ? '1.0x' : '0.75x'}`;
+            const mBtn = document.getElementById('speed-toggle-btn');
+            const dBtn = document.getElementById('speed-toggle-btn-desktop');
+            if (mBtn) mBtn.textContent = label;
+            if (dBtn) dBtn.textContent = label;
+            showToast(`ปรับความเร็วเสียงอ่านเป็น ${speechRate}x`, 'info');
+        }
+
+        function speakText(text) {
+            try {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(text);
+                utter.lang = 'en-US';
+                utter.rate = speechRate;
+                window.speechSynthesis.speak(utter);
+            } catch (e) {
+                console.warn('TTS unavailable', e);
+            }
+        }
+
+        // Web Audio API Sound Effects (No external URLs)
+        let audioCtx = null;
+        function playTone(freq, duration = 0.14, type = 'sine', gainVal = 0.12) {
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playFeedbackSound(isPositive) {
+            if (isPositive) {
+                playTone(523.25, 0.12, 'triangle', 0.14);
+                setTimeout(() => playTone(659.25, 0.16, 'triangle', 0.14), 100);
+            } else {
+                playTone(220, 0.18, 'sawtooth', 0.08);
+            }
+        }
+
+        // Sync Student Info across Exercises, Game & Post-Test
+        function syncStudentInfo(source) {
+            const nameVal = document.getElementById(`${source}-student-name`).value;
+            const classVal = document.getElementById(`${source}-student-class`).value;
+            const noVal = document.getElementById(`${source}-student-no`).value;
+            ['ex', 'game', 'posttest'].forEach(prefix => {
+                if (prefix !== source) {
+                    const nEl = document.getElementById(`${prefix}-student-name`);
+                    const cEl = document.getElementById(`${prefix}-student-class`);
+                    const noEl = document.getElementById(`${prefix}-student-no`);
+                    if (nEl) nEl.value = nameVal;
+                    if (cEl) cEl.value = classVal;
+                    if (noEl) noEl.value = noVal;
+                }
+            });
+        }
+
+        function getStudentInfo(prefix) {
+            return {
+                name: (document.getElementById(`${prefix}-student-name`)?.value || '').trim(),
+                cls: (document.getElementById(`${prefix}-student-class`)?.value || '').trim(),
+                no: (document.getElementById(`${prefix}-student-no`)?.value || '').trim()
+            };
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            const activePanel = document.getElementById(`tab-${tabName}`);
+            if (activePanel) activePanel.classList.remove('hidden');
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-600', 'text-white', 'shadow-sm');
+                btn.classList.add('bg-slate-100', 'text-slate-600');
+            });
+            const activeBtn = document.getElementById(`btn-tab-${tabName}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-slate-100', 'text-slate-600');
+                activeBtn.classList.add('bg-sky-600', 'text-white', 'shadow-sm');
+            }
+
+            if (tabName === 'game') {
+                setTimeout(resizeGameCanvas, 50);
+            } else if (gameRunning) {
+                stopPlaneGame();
+            }
+        }
+
+        // ---------------------------------------------------------
+        // 2. TAB 1: VOCABULARY FLASHCARDS (12 Weather Conditions)
+        // ---------------------------------------------------------
+        const vocabItems = [
+            { en: "It's hot.", word: "hot", th: "อากาศร้อน", icon: "🥵", bg: "from-orange-400 to-rose-500", tip: "อุณหภูมิสูง แดดร้อนจัด" },
+            { en: "It's warm and sunny.", word: "warm & sunny", th: "อากาศอบอุ่นและมีแดดจัด", icon: "☀️", bg: "from-amber-400 to-orange-500", tip: "อากาศกำลังสบาย แดดสดใส" },
+            { en: "It's cloudy.", word: "cloudy", th: "มีเมฆมาก", icon: "☁️", bg: "from-slate-400 to-slate-600", tip: "ท้องฟ้าเต็มไปด้วยก้อนเมฆ" },
+            { en: "It's raining.", word: "raining", th: "ฝนกำลังตก", icon: "🌧️", bg: "from-sky-500 to-blue-600", tip: "ฝนตกทั่วไป" },
+            { en: "It's drizzling. / It's sprinkling.", word: "drizzling", th: "ฝนตกปรอยๆ", icon: "🌦️", bg: "from-cyan-400 to-sky-600", tip: "ฝนตกเบาๆ เม็ดเล็กๆ" },
+            { en: "It's pouring.", word: "pouring", th: "ฝนตกหนักมาก", icon: "⛈️", bg: "from-blue-700 to-indigo-800", tip: "ฝนเทลงมาอย่างหนัก" },
+            { en: "It's cold.", word: "cold", th: "อากาศหนาว", icon: "🥶", bg: "from-cyan-500 to-blue-700", tip: "อุณหภูมิต่ำ ต้องใส่เสื้อกันหนาว" },
+            { en: "It's snowing. / It's snowy.", word: "snowy", th: "หิมะตก / มีหิมะปกคลุม", icon: "❄️", bg: "from-sky-300 to-indigo-400", tip: "หิมะกำลังตกหรือปกคลุมพื้นที่" },
+            { en: "It's foggy.", word: "foggy", th: "มีหมอกมาก / หมอกหนา", icon: "🌫️", bg: "from-slate-500 to-zinc-700", tip: "มองเห็นทางไม่ชัด ควรขับรถระวัง" },
+            { en: "It's misty.", word: "misty", th: "มีหมอกบางๆ", icon: "🌁", bg: "from-teal-400 to-slate-500", tip: "หมอกจางๆ ในตอนเช้า" },
+            { en: "It's windy.", word: "windy", th: "มีลมแรง", icon: "💨", bg: "from-emerald-500 to-teal-700", tip: "ลมพัดแรงมาก ต้นไม้เอน" },
+            { en: "It's breezy.", word: "breezy", th: "มีลมพัดเย็นสบาย", icon: "🍃", bg: "from-teal-400 to-emerald-500", tip: "ลมอ่อนๆ พัดเย็นสดชื่น" }
+        ];
+
+        function renderVocabCards() {
+            const grid = document.getElementById('vocab-grid');
+            if (!grid) return;
+            grid.innerHTML = vocabItems.map((item, idx) => `
+                <div class="flip-card cursor-pointer group" onclick="this.classList.toggle('flipped')">
+                    <div class="flip-card-inner shadow-md hover:shadow-xl transition-shadow rounded-2xl">
+                        <!-- Front -->
+                        <div class="flip-card-front bg-gradient-to-br ${item.bg} text-white p-5 flex flex-col justify-between">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold bg-white/20 px-2.5 py-0.5 rounded-full">#${idx + 1}</span>
+                                <button onclick="event.stopPropagation(); speakText('${item.en.replace(/'/g, "\\'")}');"
+                                    class="w-9 h-9 rounded-full bg-white/25 hover:bg-white/40 flex items-center justify-center text-base transition" title="ฟังเสียง">
+                                    🔊
+                                </button>
+                            </div>
+                            <div class="text-center my-auto">
+                                <div class="text-5xl mb-2 drop-shadow-sm">${item.icon}</div>
+                                <p class="font-en font-bold text-base sm:text-lg leading-snug">${item.en}</p>
+                            </div>
+                            <p class="text-[11px] text-white/80 text-center">คลิกเพื่อดูความหมาย</p>
+                        </div>
+                        <!-- Back -->
+                        <div class="flip-card-back bg-white border-2 border-sky-200 p-5 flex flex-col justify-between text-center">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-sky-600 font-en">${item.word}</span>
+                                <button onclick="event.stopPropagation(); speakText('${item.en.replace(/'/g, "\\'")}');"
+                                    class="w-8 h-8 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-700 flex items-center justify-center text-sm transition">
+                                    🔊
+                                </button>
+                            </div>
+                            <div class="my-auto space-y-1.5">
+                                <div class="text-3xl">${item.icon}</div>
+                                <p class="text-lg font-bold text-slate-900">${item.th}</p>
+                                <p class="text-xs text-slate-500">${item.tip}</p>
+                            </div>
+                            <p class="text-[11px] text-slate-400">คลิกอีกครั้งเพื่อพลิกกลับ</p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // ---------------------------------------------------------
+        // 3. TAB 3: EXERCISES (Activity 5.2 & 5.3 with Shuffling)
+        // ---------------------------------------------------------
+        const activity52Data = [
+            { id: 'm1', en: "It's snowy.", th: "หิมะตกมาก" },
+            { id: 'm2', en: "It's pouring now.", th: "ฝนกำลังเทลงมาอย่างหนักตอนนี้" },
+            { id: 'm3', en: "It's a sunny morning.", th: "มันเป็นเช้าที่มีแดดออกมาก" },
+            { id: 'm4', en: "It is drizzling. / It is sprinkling.", th: "ฝนกำลังตกปรอยๆ" },
+            { id: 'm5', en: "It is a cold, misty morning.", th: "มันเป็นเช้าที่หนาวและมีหมอกบางๆ อยู่ทั่วไป" }
+        ];
+
+        const activity53Data = [
+            { id: 'f1', before: "It is a cold,", after: "morning. You should drive carefully.", answer: "foggy" },
+            { id: 'f2', before: "We can go out today. The rain is not heavy. It's only", after: ".", answer: "drizzling" },
+            { id: 'f3', before: "A", after: "sky is the day when there are a lot of clouds in the sky.", answer: "cloudy" },
+            { id: 'f4', before: "The weather is too cold for me. I hope we will get some", after: "weather soon.", answer: "warm" },
+            { id: 'f5', before: "There was too much wind, so we did not go to the beach. It was too", after: "for a picnic.", answer: "windy" }
+        ];
+
+        const wordBank53 = ["foggy", "drizzling", "cloudy", "warm", "windy"];
+        const pairColors = [
+            'bg-sky-100 border-sky-400 text-sky-900',
+            'bg-purple-100 border-purple-400 text-purple-900',
+            'bg-amber-100 border-amber-400 text-amber-900',
+            'bg-emerald-100 border-emerald-400 text-emerald-900',
+            'bg-pink-100 border-pink-400 text-pink-900'
+        ];
+
+        let shuffledLeft52 = [];
+        let shuffledRight52 = [];
+        let selectedLeftId = null;
+        let userMatches52 = {}; // { leftId: rightId }
+        let shuffled53 = [];
+
+        function initShuffled52() {
+            shuffledLeft52 = shuffleArray(activity52Data);
+            shuffledRight52 = shuffleArray(activity52Data);
+            selectedLeftId = null;
+            userMatches52 = {};
+        }
+
+        function renderActivity52() {
+            const leftEl = document.getElementById('match-left-list');
+            const rightEl = document.getElementById('match-right-list');
+            if (!leftEl || !rightEl) return;
+
+            const matchedLeftIds = Object.keys(userMatches52);
+            document.getElementById('match-progress-badge').textContent = `จับคู่แล้ว ${matchedLeftIds.length} / 5`;
+
+            leftEl.innerHTML = shuffledLeft52.map((item, idx) => {
+                const isSelected = selectedLeftId === item.id;
+                const pairIdx = matchedLeftIds.indexOf(item.id);
+                let style = 'bg-slate-50 border-slate-200 hover:border-sky-400 text-slate-800';
+                if (isSelected) style = 'bg-sky-600 border-sky-700 text-white ring-2 ring-sky-300';
+                else if (pairIdx !== -1) style = pairColors[pairIdx % pairColors.length];
+
+                return `
+                    <button onclick="selectLeft52('${item.id}')"
+                        class="w-full text-left p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between gap-2 ${style}">
+                        <span class="font-en font-semibold text-sm">${idx + 1}. ${item.en}</span>
+                        ${pairIdx !== -1 ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/70 text-slate-800">คู่ ${pairIdx + 1}</span>` : ''}
+                    </button>
+                `;
+            }).join('');
+
+            rightEl.innerHTML = shuffledRight52.map((item, idx) => {
+                const labels = ['a', 'b', 'c', 'd', 'e'];
+                const matchedByLeftId = Object.keys(userMatches52).find(lId => userMatches52[lId] === item.id);
+                const pairIdx = matchedByLeftId ? matchedLeftIds.indexOf(matchedByLeftId) : -1;
+                let style = 'bg-white border-slate-200 hover:border-purple-400 text-slate-700';
+                if (pairIdx !== -1) style = pairColors[pairIdx % pairColors.length];
+
+                return `
+                    <button onclick="selectRight52('${item.id}')"
+                        class="w-full text-left p-3.5 rounded-2xl border-2 transition-all flex items-center justify-between gap-2 ${style}">
+                        <span class="text-sm font-medium"><strong class="font-en mr-1">${labels[idx]}.</strong> ${item.th}</span>
+                        ${pairIdx !== -1 ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/70 text-slate-800">คู่ ${pairIdx + 1}</span>` : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectLeft52(leftId) {
+            selectedLeftId = (selectedLeftId === leftId) ? null : leftId;
+            renderActivity52();
+        }
+
+        function selectRight52(rightId) {
+            if (!selectedLeftId) {
+                showToast('กรุณาคลิกเลือกประโยคภาษาอังกฤษฝั่งซ้ายก่อนครับ', 'info');
+                return;
+            }
+            // Remove existing pair if this rightId was already used
+            Object.keys(userMatches52).forEach(k => {
+                if (userMatches52[k] === rightId) delete userMatches52[k];
+            });
+            userMatches52[selectedLeftId] = rightId;
+            selectedLeftId = null;
+            playTone(440, 0.08, 'sine', 0.08);
+            renderActivity52();
+        }
+
+        function initShuffled53() {
+            shuffled53 = shuffleArray(activity53Data);
+        }
+
+        function renderActivity53() {
+            const container = document.getElementById('fill-questions-list');
+            if (!container) return;
+            const optionsHtml = shuffleArray(wordBank53).map(w => `<option value="${w}">${w}</option>`).join('');
+
+            container.innerHTML = shuffled53.map((q, idx) => `
+                <div class="p-4 rounded-2xl bg-slate-50/70 border border-slate-200 flex flex-wrap items-center gap-2 text-sm sm:text-base leading-relaxed">
+                    <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-100 text-emerald-700 font-bold text-xs shrink-0">${idx + 1}</span>
+                    <span class="font-en text-slate-800">${q.before}</span>
+                    <select id="fill-select-${q.id}" class="font-en font-semibold px-3 py-1.5 rounded-xl border-2 border-emerald-300 bg-white text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-200">
+                        <option value="">-- เลือกคำศัพท์ --</option>
+                        ${optionsHtml}
+                    </select>
+                    <span class="font-en text-slate-800">${q.after}</span>
+                </div>
+            `).join('');
+        }
+
+        function shuffleAndResetExercises() {
+            initShuffled52();
+            renderActivity52();
+            initShuffled53();
+            renderActivity53();
+            showToast('🔀 สลับลำดับข้อแบบฝึกหัดใหม่เรียบร้อยแล้วครับ', 'info');
+        }
+
+        function submitAllExercises() {
+            const student = getStudentInfo('ex');
+            if (!student.name || !student.no) {
+                showToast('⚠️ กรุณากรอกชื่อ-นามสกุล และเลขที่ ก่อนตรวจคำตอบครับ', 'error');
+                document.getElementById('ex-student-name').focus();
+                return;
+            }
+
+            // Score 5.2
+            let score52 = 0;
+            activity52Data.forEach(item => {
+                if (userMatches52[item.id] === item.id) score52++;
+            });
+
+            // Score 5.3
+            let score53 = 0;
+            shuffled53.forEach(q => {
+                const sel = document.getElementById(`fill-select-${q.id}`);
+                if (sel) {
+                    const isCorrect = sel.value === q.answer;
+                    if (isCorrect) {
+                        score53++;
+                        sel.classList.remove('border-rose-400', 'bg-rose-50', 'text-rose-700');
+                        sel.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
+                    } else {
+                        sel.classList.remove('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
+                        sel.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-700');
+                    }
+                }
+            });
+
+            const total = score52 + score53;
+            playFeedbackSound(total >= 6);
+
+            const classText = student.cls ? ` ชั้น ${student.cls}` : '';
+            document.getElementById('modal-student-info').textContent = `${student.name}${classText} เลขที่ ${student.no}`;
+            document.getElementById('modal-score-52').textContent = `${score52} / 5`;
+            document.getElementById('modal-score-53').textContent = `${score53} / 5`;
+            document.getElementById('modal-score-total').textContent = `${total} / 10`;
+
+            let remark = "พยายามได้ดีมากครับ ลองทบทวนคำศัพท์แล้วลองทำใหม่อีกครั้งนะ!";
+            if (total === 10) remark = "🌟 ยอดเยี่ยมมาก! ได้คะแนนเต็ม 10/10 เก่งสุดๆ เลยครับ!";
+            else if (total >= 8) remark = "👏 เก่งมากครับ! ทำความเข้าใจคำศัพท์และประโยคได้ดีเยี่ยม";
+            else if (total >= 6) remark = "👍 ผ่านเกณฑ์ครับ! ทบทวนอีกนิดจะยิ่งแม่นยำขึ้น";
+            document.getElementById('modal-remark').textContent = remark;
+
+            const modal = document.getElementById('score-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeScoreModal() {
+            const modal = document.getElementById('score-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // ---------------------------------------------------------
+        // 4. TAB 4: 90-SECOND AIRPLANE VOCAB GAME (9:16 PORTRAIT)
+        // ---------------------------------------------------------
+        const gameVocabPool = [
+            { en: "hot", th: "อากาศร้อน" },
+            { en: "sunny", th: "มีแดดจัด" },
+            { en: "cloudy", th: "มีเมฆมาก" },
+            { en: "raining", th: "ฝนกำลังตก" },
+            { en: "drizzling", th: "ฝนตกปรอยๆ" },
+            { en: "pouring", th: "ฝนตกหนักมาก" },
+            { en: "cold", th: "อากาศหนาว" },
+            { en: "snowy", th: "หิมะตกมาก" },
+            { en: "foggy", th: "มีหมอกหนา" },
+            { en: "misty", th: "มีหมอกบางๆ" },
+            { en: "windy", th: "มีลมแรง" },
+            { en: "breezy", th: "ลมพัดเย็นสบาย" },
+            { en: "overcast", th: "ท้องฟ้ามีเมฆดำ" },
+            { en: "clear up", th: "อากาศแจ่มใสขึ้น" }
+        ];
+
+        const canvas = document.getElementById('plane-canvas');
+        const ctx = canvas.getContext('2d');
+
+        let gameRunning = false;
+        let animFrameId = null;
+        let timerInterval = null;
+        let timeLeft = 90;
+        let gameScore = 0;
+        let gameHits = 0;
+        let gameStorms = 0;
+        let currentTarget = gameVocabPool[0];
+        let planeMoveDir = 0;
+        let sessionLeaderboard = [];
+
+        const plane = { x: 180, y: 500, w: 46, h: 48, vx: 0, tilt: 0 };
+        let fallingObjects = [];
+        let bgClouds = [];
+        let floatingTexts = [];
+        let spawnTimer = 0;
+        let shakeFrames = 0;
+        let lastFrameTime = 0;
+
+        function resizeGameCanvas() {
+            const box = canvas.parentElement;
+            if (!box || box.clientWidth === 0) return;
+            canvas.width = box.clientWidth;
+            canvas.height = box.clientHeight;
+            plane.y = canvas.height - 76;
+            if (plane.x > canvas.width - 30) plane.x = canvas.width / 2;
+            if (!gameRunning) drawIdleSky();
+        }
+
+        function initBgClouds() {
+            bgClouds = [];
+            for (let i = 0; i < 8; i++) {
+                bgClouds.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    r: 18 + Math.random() * 24,
+                    speed: 25 + Math.random() * 35
+                });
+            }
+        }
+
+        function drawIdleSky() {
+            if (!canvas.width) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            grad.addColorStop(0, '#0284c7');
+            grad.addColorStop(0.6, '#38bdf8');
+            grad.addColorStop(1, '#bae6fd');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+
+        function pickNextTarget() {
+            const next = gameVocabPool[Math.floor(Math.random() * gameVocabPool.length)];
+            currentTarget = next;
+            document.getElementById('hud-target-meaning').textContent = `“${currentTarget.th}”`;
+        }
+
+        function setPlaneMove(dir) {
+            planeMoveDir = dir;
+        }
+
+        function startPlaneGame() {
+            const student = getStudentInfo('game');
+            if (!student.name || !student.no) {
+                showToast('⚠️ กรุณากรอกชื่อ-นามสกุล และเลขที่ ก่อนเริ่มเกมครับ', 'error');
+                document.getElementById('game-student-name').focus();
+                return;
+            }
+
+            resizeGameCanvas();
+            gameRunning = true;
+            timeLeft = 90;
+            gameScore = 0;
+            gameHits = 0;
+            gameStorms = 0;
+            fallingObjects = [];
+            floatingTexts = [];
+            spawnTimer = 0;
+            shakeFrames = 0;
+            plane.x = canvas.width / 2;
+            plane.y = canvas.height - 76;
+            plane.tilt = 0;
+
+            initBgClouds();
+            pickNextTarget();
+
+            document.getElementById('hud-time').textContent = timeLeft;
+            document.getElementById('hud-score').textContent = gameScore;
+            document.getElementById('game-start-overlay').classList.add('hidden');
+            document.getElementById('game-over-overlay').classList.add('hidden');
+            document.getElementById('game-over-overlay').classList.remove('flex');
+
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (!gameRunning) return;
+                timeLeft--;
+                document.getElementById('hud-time').textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    endPlaneGame();
+                }
+            }, 1000);
+
+            lastFrameTime = performance.now();
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function stopPlaneGame() {
+            gameRunning = false;
+            if (timerInterval) clearInterval(timerInterval);
+            if (animFrameId) cancelAnimationFrame(animFrameId);
+        }
+
+        function endPlaneGame() {
+            stopPlaneGame();
+            playFeedbackSound(gameScore > 0);
+
+            const student = getStudentInfo('game');
+            const classText = student.cls ? ` ชั้น ${student.cls}` : '';
+            const label = `${student.name}${classText} เลขที่ ${student.no}`;
+
+            document.getElementById('gameover-student').textContent = label;
+            document.getElementById('gameover-score').textContent = gameScore;
+            document.getElementById('gameover-hits').textContent = gameHits;
+            document.getElementById('gameover-storms').textContent = gameStorms;
+
+            const overEl = document.getElementById('game-over-overlay');
+            overEl.classList.remove('hidden');
+            overEl.classList.add('flex');
+
+            // Update session leaderboard
+            sessionLeaderboard.push({ label, score: gameScore, hits: gameHits });
+            sessionLeaderboard.sort((a, b) => b.score - a.score);
+            const lbEl = document.getElementById('game-leaderboard');
+            lbEl.innerHTML = sessionLeaderboard.slice(0, 5).map((entry, idx) => `
+                <div class="flex items-center justify-between bg-sky-50/70 px-3 py-2 rounded-xl border border-sky-100">
+                    <span class="font-medium text-slate-700 truncate pr-2">${idx + 1}. ${entry.label}</span>
+                    <span class="font-bold text-sky-700 shrink-0">${entry.score} คะแนน</span>
+                </div>
+            `).join('');
+        }
+
+        function spawnFallingObject() {
+            const roll = Math.random();
+            const margin = 46;
+            const x = margin + Math.random() * Math.max(40, canvas.width - margin * 2);
+
+            if (roll < 0.34) {
+                // Correct target word
+                fallingObjects.push({
+                    type: 'word',
+                    text: currentTarget.en,
+                    isTarget: true,
+                    x, y: 78,
+                    vy: 115 + Math.random() * 55,
+                    r: 34
+                });
+            } else if (roll < 0.68) {
+                // Distractor word
+                const others = gameVocabPool.filter(v => v.en !== currentTarget.en);
+                const wrong = others[Math.floor(Math.random() * others.length)];
+                fallingObjects.push({
+                    type: 'word',
+                    text: wrong.en,
+                    isTarget: false,
+                    x, y: 78,
+                    vy: 110 + Math.random() * 55,
+                    r: 34
+                });
+            } else {
+                // Storm Obstacle
+                fallingObjects.push({
+                    type: 'storm',
+                    text: '⛈️',
+                    x, y: 78,
+                    vy: 135 + Math.random() * 65,
+                    r: 24
+                });
+            }
+        }
+
+        function addFloatingText(text, x, y, color) {
+            floatingTexts.push({ text, x, y, color, alpha: 1 });
+        }
+
+        function drawAirplane(x, y, tilt) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(tilt);
+
+            // Shadow
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.16)';
+            ctx.beginPath();
+            ctx.ellipse(4, 10, 22, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Wings
+            ctx.fillStyle = '#f8fafc';
+            ctx.strokeStyle = '#0369a1';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, -14);
+            ctx.lineTo(25, 8);
+            ctx.lineTo(22, 13);
+            ctx.lineTo(0, 4);
+            ctx.lineTo(-22, 13);
+            ctx.lineTo(-25, 8);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Tail
+            ctx.fillStyle = '#f59e0b';
+            ctx.beginPath();
+            ctx.moveTo(0, 12);
+            ctx.lineTo(11, 22);
+            ctx.lineTo(-11, 22);
+            ctx.closePath();
+            ctx.fill();
+
+            // Fuselage
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 7, 23, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Cockpit
+            ctx.fillStyle = '#0ea5e9';
+            ctx.beginPath();
+            ctx.ellipse(0, -7, 3.8, 7, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function gameLoop(now) {
+            if (!gameRunning) return;
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            // Update Plane
+            const speed = 285;
+            plane.x += planeMoveDir * speed * dt;
+            plane.x = Math.max(28, Math.min(canvas.width - 28, plane.x));
+            const targetTilt = planeMoveDir * 0.22;
+            plane.tilt += (targetTilt - plane.tilt) * 0.2;
+
+            // Spawn Objects
+            spawnTimer += dt;
+            if (spawnTimer >= 0.85) {
+                spawnTimer = 0;
+                spawnFallingObject();
+            }
+
+            // Update Background Clouds
+            bgClouds.forEach(c => {
+                c.y += c.speed * dt;
+                if (c.y - c.r > canvas.height) {
+                    c.y = -c.r * 2;
+                    c.x = Math.random() * canvas.width;
+                }
+            });
+
+            // Update Falling Objects & Collisions
+            for (let i = fallingObjects.length - 1; i >= 0; i--) {
+                const obj = fallingObjects[i];
+                obj.y += obj.vy * dt;
+
+                const dx = obj.x - plane.x;
+                const dy = obj.y - plane.y;
+                const dist = Math.hypot(dx, dy);
+
+                if (dist < obj.r + 18) {
+                    if (obj.type === 'word' && obj.isTarget) {
+                        gameScore += 20;
+                        gameHits++;
+                        addFloatingText('+20 ✨', obj.x, obj.y, '#10b981');
+                        playFeedbackSound(true);
+                        speakText(obj.text);
+                        pickNextTarget();
+                        // Clear old target flags so remaining words match new target
+                        fallingObjects.forEach(f => {
+                            if (f.type === 'word') f.isTarget = (f.text === currentTarget.en);
+                        });
+                    } else if (obj.type === 'word') {
+                        gameScore = Math.max(0, gameScore - 5);
+                        addFloatingText('-5', obj.x, obj.y, '#f59e0b');
+                        playFeedbackSound(false);
+                    } else {
+                        gameScore = Math.max(0, gameScore - 10);
+                        gameStorms++;
+                        shakeFrames = 10;
+                        addFloatingText('-10 ⚡', obj.x, obj.y, '#ef4444');
+                        playFeedbackSound(false);
+                    }
+                    document.getElementById('hud-score').textContent = gameScore;
+                    fallingObjects.splice(i, 1);
+                    continue;
+                }
+
+                if (obj.y > canvas.height + 50) {
+                    fallingObjects.splice(i, 1);
+                }
+            }
+
+            // Update Floating Texts
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                floatingTexts[i].y -= 45 * dt;
+                floatingTexts[i].alpha -= 1.4 * dt;
+                if (floatingTexts[i].alpha <= 0) floatingTexts.splice(i, 1);
+            }
+
+            // DRAW SCENE
+            ctx.save();
+            if (shakeFrames > 0) {
+                shakeFrames--;
+                ctx.translate((Math.random() - 0.5) * 8, (Math.random() - 0.5) * 8);
+            }
+
+            drawIdleSky();
+
+            // Clouds
+            ctx.fillStyle = 'rgba(255,255,255,0.32)';
+            bgClouds.forEach(c => {
+                ctx.beginPath();
+                ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2);
+                ctx.arc(c.x + c.r * 0.7, c.y + 4, c.r * 0.75, 0, Math.PI * 2);
+                ctx.arc(c.x - c.r * 0.7, c.y + 5, c.r * 0.7, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Falling Objects
+            fallingObjects.forEach(obj => {
+                if (obj.type === 'word') {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+                    ctx.strokeStyle = '#0284c7';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.roundRect(obj.x - 44, obj.y - 18, 88, 36, 18);
+                    ctx.fill();
+                    ctx.stroke();
+
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = '700 13px Inter, Prompt, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(obj.text, obj.x, obj.y);
+                    ctx.restore();
+                } else {
+                    ctx.save();
+                    ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+                    ctx.beginPath();
+                    ctx.arc(obj.x, obj.y, 24, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.font = '24px sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('⛈️', obj.x, obj.y + 1);
+                    ctx.restore();
+                }
+            });
+
+            // Player Airplane
+            drawAirplane(plane.x, plane.y, plane.tilt);
+
+            // Floating Score Popups
+            floatingTexts.forEach(ft => {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, ft.alpha);
+                ctx.font = '800 18px Inter, Prompt, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = ft.color;
+                ctx.lineWidth = 4;
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            });
+
+            ctx.restore();
+            animFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function bindGameControls() {
+            // Keyboard
+            window.addEventListener('keydown', e => {
+                if (!gameRunning) return;
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') planeMoveDir = -1;
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') planeMoveDir = 1;
+            });
+            window.addEventListener('keyup', e => {
+                if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].includes(e.key)) planeMoveDir = 0;
+            });
+
+            // Direct Touch / Pointer Drag on Canvas
+            let dragging = false;
+            const moveToPointer = (clientX) => {
+                if (!gameRunning) return;
+                const rect = canvas.getBoundingClientRect();
+                const targetX = clientX - rect.left;
+                plane.x = Math.max(28, Math.min(canvas.width - 28, targetX));
+            };
+            canvas.addEventListener('pointerdown', e => {
+                dragging = true;
+                moveToPointer(e.clientX);
+            });
+            canvas.addEventListener('pointermove', e => {
+                if (dragging) moveToPointer(e.clientX);
+            });
+            window.addEventListener('pointerup', () => { dragging = false; });
+            window.addEventListener('resize', resizeGameCanvas);
+        }
+
+        // ---------------------------------------------------------
+        // 5. TAB 5: POST-TEST (5 MULTIPLE-CHOICE, SHUFFLED, NO KEY)
+        // ---------------------------------------------------------
+        const postTestData = [
+            {
+                id: 'pt1',
+                question: "Which word describes very heavy rain? (คำใดหมายถึงฝนตกหนักมาก?)",
+                options: [
+                    { text: "pouring", isCorrect: true },
+                    { text: "drizzling", isCorrect: false },
+                    { text: "breezy", isCorrect: false },
+                    { text: "misty", isCorrect: false }
+                ]
+            },
+            {
+                id: 'pt2',
+                question: "It is a cold, ______ morning. You cannot see the road clearly, so you should drive carefully.",
+                options: [
+                    { text: "foggy", isCorrect: true },
+                    { text: "sunny", isCorrect: false },
+                    { text: "warm", isCorrect: false },
+                    { text: "breezy", isCorrect: false }
+                ]
+            },
+            {
+                id: 'pt3',
+                question: "What does \"The sky is overcast.\" mean?",
+                options: [
+                    { text: "ท้องฟ้ามีเมฆดำมาก เหมือนฝนจะตกในไม่ช้า", isCorrect: true },
+                    { text: "ท้องฟ้าแจ่มใส มีแดดจ้า ไม่มีฝนตก", isCorrect: false },
+                    { text: "อากาศหนาวและมีหิมะตกปกคลุม", isCorrect: false },
+                    { text: "มีลมพัดเย็นสบายตลอดทั้งวัน", isCorrect: false }
+                ]
+            },
+            {
+                id: 'pt4',
+                question: "I hope the weather ______ by this afternoon so we can play football outside.",
+                options: [
+                    { text: "clears up", isCorrect: true },
+                    { text: "pours down", isCorrect: false },
+                    { text: "drizzles", isCorrect: false },
+                    { text: "is snowing", isCorrect: false }
+                ]
+            },
+            {
+                id: 'pt5',
+                question: "\"Breezy\" means light, pleasant wind, while ______ means strong wind.",
+                options: [
+                    { text: "windy", isCorrect: true },
+                    { text: "cloudy", isCorrect: false },
+                    { text: "misty", isCorrect: false },
+                    { text: "scattered showers", isCorrect: false }
+                ]
+            }
+        ];
+
+        let shuffledPostTest = [];
+
+        function initPostTest() {
+            shuffledPostTest = shuffleArray(postTestData).map(q => ({
+                ...q,
+                shuffledOptions: shuffleArray(q.options)
+            }));
+            renderPostTest();
+        }
+
+        function renderPostTest() {
+            const container = document.getElementById('posttest-questions-list');
+            if (!container) return;
+            const choiceLabels = ['A', 'B', 'C', 'D'];
+
+            container.innerHTML = shuffledPostTest.map((q, qIdx) => `
+                <div class="p-4 sm:p-5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
+                    <p class="font-semibold text-slate-900 text-sm sm:text-base leading-relaxed">
+                        <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs mr-2">${qIdx + 1}</span>
+                        <span class="font-en">${q.question}</span>
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-0 sm:pl-8">
+                        ${q.shuffledOptions.map((opt, optIdx) => `
+                            <label class="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/40 cursor-pointer transition has-[:checked]:border-indigo-600 has-[:checked]:bg-indigo-50">
+                                <input type="radio" name="posttest-${q.id}" value="${optIdx}" class="w-4 h-4 text-indigo-600 focus:ring-indigo-500">
+                                <span class="text-xs font-bold text-indigo-600 font-en">${choiceLabels[optIdx]}.</span>
+                                <span class="text-sm text-slate-800 font-medium">${opt.text}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function submitPostTest() {
+            const student = getStudentInfo('posttest');
+            if (!student.name || !student.no) {
+                showToast('⚠️ กรุณากรอกชื่อ-นามสกุล และเลขที่ ก่อนส่งแบบทดสอบครับ', 'error');
+                document.getElementById('posttest-student-name').focus();
+                return;
+            }
+
+            let answeredCount = 0;
+            let score = 0;
+
+            shuffledPostTest.forEach(q => {
+                const selected = document.querySelector(`input[name="posttest-${q.id}"]:checked`);
+                if (selected) {
+                    answeredCount++;
+                    const chosenIdx = parseInt(selected.value, 10);
+                    if (q.shuffledOptions[chosenIdx] && q.shuffledOptions[chosenIdx].isCorrect) {
+                        score++;
+                    }
+                }
+            });
+
+            if (answeredCount < shuffledPostTest.length) {
+                showToast(`⚠️ กรุณาตอบให้ครบทั้ง ${shuffledPostTest.length} ข้อ (ตอบแล้ว ${answeredCount}/${shuffledPostTest.length} ข้อ)`, 'error');
+                return;
+            }
+
+            playFeedbackSound(score >= 3);
+
+            // Show score popup WITHOUT revealing right/wrong answers
+            const classText = student.cls ? ` ชั้น ${student.cls}` : '';
+            document.getElementById('posttest-modal-student').textContent = `${student.name}${classText} เลขที่ ${student.no}`;
+            document.getElementById('posttest-modal-score').textContent = `${score} / ${shuffledPostTest.length}`;
+
+            let remark = "พยายามได้ดีมากครับ ลองทบทวนคำศัพท์แล้วลองทำใหม่อีกครั้งนะ!";
+            if (score === 5) remark = "🌟 ยอดเยี่ยมมาก! ได้คะแนนเต็ม 5/5 เก่งสุดๆ เลยครับ!";
+            else if (score === 4) remark = "👏 เก่งมากครับ! เข้าใจเนื้อหาบทเรียนเป็นอย่างดี";
+            else if (score === 3) remark = "👍 ผ่านเกณฑ์ครับ! ทบทวนเพิ่มเติมอีกนิดจะยิ่งแม่นยำขึ้น";
+            document.getElementById('posttest-modal-remark').textContent = remark;
+
+            const modal = document.getElementById('posttest-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePostTestModal() {
+            const modal = document.getElementById('posttest-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function resetPostTest() {
+            initPostTest();
+            showToast('🔀 สลับลำดับข้อและตัวเลือกแบบทดสอบใหม่เรียบร้อยแล้วครับ', 'info');
+        }
+
+        // ---------------------------------------------------------
+        // 6. INITIALIZATION
+        // ---------------------------------------------------------
+        window.addEventListener('DOMContentLoaded', () => {
+            renderVocabCards();
+            initShuffled52();
+            renderActivity52();
+            initShuffled53();
+            renderActivity53();
+            initPostTest();
+            bindGameControls();
+            resizeGameCanvas();
+        });
+    </script>
+</body>
+</html>
